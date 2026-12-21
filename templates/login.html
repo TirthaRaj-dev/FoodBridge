@@ -1,0 +1,147 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Login | FoodBridge</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap"
+          rel="stylesheet">
+</head>
+
+<body class="auth-body">
+
+    <header class="auth-navbar">
+        <div class="container auth-nav-container">
+
+            <a href="/" class="logo">
+                <span class="logo-icon">♧</span>
+                <span>Food<span class="logo-highlight">Bridge</span></span>
+            </a>
+
+            <a href="/" class="back-link">← Back to Home</a>
+
+        </div>
+    </header>
+
+
+    <main class="auth-main">
+
+        <section class="auth-card">
+
+            <div class="auth-heading">
+
+                <div class="auth-icon">♧</div>
+
+                <span class="section-tag">WELCOME BACK</span>
+
+                <h1>Good to see you again.</h1>
+
+                <p>Log in to continue making a difference.</p>
+
+            </div>
+
+
+            {% if message %}
+                <div class="form-message">
+                    {{ message }}
+                </div>
+            {% endif %}
+
+
+            <form action="{{ url_for('login') }}" method="POST">
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="you@example.com"
+                        required
+                        autocomplete="email"
+                    >
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="password">Password</label>
+
+                    <div class="password-wrapper">
+
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Enter your password"
+                            required
+                            autocomplete="current-password"
+                        >
+
+                        <button type="button"
+                                class="password-toggle"
+                                data-target="password">
+                            Show
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-options">
+
+                    <label class="remember-label">
+                        <input type="checkbox" name="remember">
+                        Remember me
+                    </label>
+
+                    <a href="#" class="forgot-link"
+                       onclick="return false;">
+                        Forgot password?
+                    </a>
+
+                </div>
+
+
+                <button type="submit" class="btn auth-submit">
+                    Log In <span>→</span>
+                </button>
+
+            </form>
+
+
+            <div class="auth-divider">
+                <span>NEW TO FOODBRIDGE?</span>
+            </div>
+
+
+            <p class="auth-switch">
+                Don't have an account?
+                <a href="{{ url_for('register') }}">Create Account</a>
+            </p>
+
+
+            <div class="auth-footer-note">
+                ♥ Making every meal count, together.
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>

@@ -1,0 +1,283 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Register | FoodBridge</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap"
+          rel="stylesheet">
+</head>
+
+<body class="auth-body">
+
+    <header class="auth-navbar">
+        <div class="container auth-nav-container">
+
+            <a href="/" class="logo">
+                <span class="logo-icon">♧</span>
+                <span>Food<span class="logo-highlight">Bridge</span></span>
+            </a>
+
+            <a href="/" class="back-link">← Back to Home</a>
+
+        </div>
+    </header>
+
+
+    <main class="auth-main register-main">
+
+        <section class="auth-card register-card">
+
+            <div class="auth-heading">
+
+                <div class="auth-icon">♥</div>
+
+                <span class="section-tag">JOIN OUR COMMUNITY</span>
+
+                <h1>Be part of the change.</h1>
+
+                <p>Create your FoodBridge account and help reduce food waste.</p>
+
+            </div>
+
+
+            {% if message %}
+                <div class="form-message">
+                    {{ message }}
+                </div>
+            {% endif %}
+
+
+            <form action="{{ url_for('register') }}" method="POST">
+
+                <!-- ROLE SELECTION -->
+
+                <div class="form-group">
+
+                    <label for="role">I want to join as</label>
+
+                    <select id="role" name="role" required>
+
+                        <option value="donor"
+                            {% if role == 'donor' %}selected{% endif %}>
+                            Food Donor
+                        </option>
+
+                        <option value="ngo"
+                            {% if role == 'ngo' %}selected{% endif %}>
+                            NGO / Charity Organization
+                        </option>
+
+                        <option value="admin"
+                            {% if role == 'admin' %}selected{% endif %}>
+                            Admin
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- COMMON DETAILS -->
+
+                <div class="form-group">
+
+                    <label for="full_name">Full Name</label>
+
+                    <input
+                        type="text"
+                        id="full_name"
+                        name="full_name"
+                        placeholder="Enter your full name"
+                        minlength="2"
+                        maxlength="100"
+                        autocomplete="name"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="email">Email Address</label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="you@example.com"
+                        autocomplete="email"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="phone">Phone Number</label>
+
+                    <input
+                        type="tel"
+                        id="phone"
+                        name="phone"
+                        placeholder="Enter your phone number"
+                        pattern="[0-9]{10}"
+                        maxlength="10"
+                        title="Enter a 10-digit phone number"
+                        autocomplete="tel"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- ORGANIZATION DETAILS -->
+
+                <div class="form-group" id="organizationGroup">
+
+                    <label for="organization">
+                        Organization / Business Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="organization"
+                        name="organization"
+                        placeholder="Enter organization name"
+                        maxlength="150"
+                    >
+
+                </div>
+
+
+                <!-- ADDRESS -->
+
+                <div class="form-group">
+
+                    <label for="address">Address</label>
+
+                    <textarea
+                        id="address"
+                        name="address"
+                        rows="3"
+                        placeholder="Enter your organization or residential address"
+                        required
+                    ></textarea>
+
+                </div>
+
+
+                <!-- PASSWORD -->
+
+                <div class="form-group">
+
+                    <label for="registerPassword">Password</label>
+
+                    <div class="password-wrapper">
+
+                        <input
+                            type="password"
+                            id="registerPassword"
+                            name="password"
+                            placeholder="Minimum 8 characters"
+                            minlength="8"
+                            autocomplete="new-password"
+                            required
+                        >
+
+                        <button type="button"
+                                class="password-toggle"
+                                data-target="registerPassword">
+                            Show
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="confirmPassword">Confirm Password</label>
+
+                    <div class="password-wrapper">
+
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            name="confirm_password"
+                            placeholder="Re-enter your password"
+                            autocomplete="new-password"
+                            required
+                        >
+
+                        <button type="button"
+                                class="password-toggle"
+                                data-target="confirmPassword">
+                            Show
+                        </button>
+
+                    </div>
+
+                    <small id="passwordError" class="field-error"></small>
+
+                </div>
+
+
+                <!-- TERMS -->
+
+                <label class="terms-label">
+
+                    <input type="checkbox" name="terms" required>
+
+                    <span>
+                        I agree to the FoodBridge terms and
+                        understand that food safety requirements
+                        must be followed.
+                    </span>
+
+                </label>
+
+
+                <button type="submit" class="btn auth-submit">
+                    Create Account <span>→</span>
+                </button>
+
+            </form>
+
+
+            <div class="auth-divider">
+                <span>ALREADY A MEMBER?</span>
+            </div>
+
+
+            <p class="auth-switch">
+                Already have an account?
+                <a href="{{ url_for('login') }}">Log In</a>
+            </p>
+
+
+            <div class="auth-footer-note">
+                ♥ Together, let's make every meal count.
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>
