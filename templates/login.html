@@ -22,16 +22,17 @@
     <header class="auth-navbar">
         <div class="container auth-nav-container">
 
-            <a href="/" class="logo">
+            <a href="{{ url_for('home') }}" class="logo">
                 <span class="logo-icon">♧</span>
                 <span>Food<span class="logo-highlight">Bridge</span></span>
             </a>
 
-            <a href="/" class="back-link">← Back to Home</a>
+            <a href="{{ url_for('home') }}" class="back-link">
+                ← Back to Home
+            </a>
 
         </div>
     </header>
-
 
     <main class="auth-main">
 
@@ -49,17 +50,22 @@
 
             </div>
 
+            <!-- FLASH / ERROR MESSAGE -->
 
             {% if message %}
-                <div class="form-message">
+                <div class="form-message" role="alert">
                     {{ message }}
                 </div>
             {% endif %}
 
+            <!-- LOGIN FORM -->
 
             <form action="{{ url_for('login') }}" method="POST">
 
+                <!-- EMAIL -->
+
                 <div class="form-group">
+
                     <label for="email">Email Address</label>
 
                     <input
@@ -69,9 +75,13 @@
                         placeholder="you@example.com"
                         required
                         autocomplete="email"
+                        maxlength="150"
+                        value="{{ request.form.get('email', '') }}"
                     >
+
                 </div>
 
+                <!-- PASSWORD -->
 
                 <div class="form-group">
 
@@ -88,9 +98,12 @@
                             autocomplete="current-password"
                         >
 
-                        <button type="button"
-                                class="password-toggle"
-                                data-target="password">
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-target="password"
+                            aria-label="Show password"
+                        >
                             Show
                         </button>
 
@@ -98,12 +111,20 @@
 
                 </div>
 
+                <!-- LOGIN OPTIONS -->
 
                 <div class="form-options">
 
                     <label class="remember-label">
-                        <input type="checkbox" name="remember">
+
+                        <input
+                            type="checkbox"
+                            name="remember"
+                            value="1"
+                        >
+
                         Remember me
+
                     </label>
 
                     <a href="#" class="forgot-link"
@@ -113,6 +134,7 @@
 
                 </div>
 
+                <!-- SUBMIT -->
 
                 <button type="submit" class="btn auth-submit">
                     Log In <span>→</span>
@@ -120,17 +142,16 @@
 
             </form>
 
-
             <div class="auth-divider">
                 <span>NEW TO FOODBRIDGE?</span>
             </div>
 
-
             <p class="auth-switch">
                 Don't have an account?
-                <a href="{{ url_for('register') }}">Create Account</a>
+                <a href="{{ url_for('register') }}">
+                    Create Account
+                </a>
             </p>
-
 
             <div class="auth-footer-note">
                 ♥ Making every meal count, together.
@@ -139,7 +160,6 @@
         </section>
 
     </main>
-
 
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 

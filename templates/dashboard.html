@@ -1,0 +1,39 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodBridge Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+
+    <main class="auth-main">
+        <section class="auth-card">
+
+            <h1>Welcome to FoodBridge!</h1>
+
+            <h2>Hello, {{ session.get('user_name') }} 👋</h2>
+
+            <p>You are logged in successfully.</p>
+
+            <h3>Your account role: {{ role }}</h3>
+
+            {% if role == "Donor" %}
+                <p>Here you will be able to register surplus food donations.</p>
+            {% elif role == "NGO" %}
+                <p>Here you will be able to discover and request available food donations.</p>
+            {% elif role == "Admin" %}
+                <p>Here you will be able to manage users and monitor the platform.</p>
+            {% endif %}
+
+            <a href="{{ url_for('logout') }}" class="btn">
+                Logout
+            </a>
+
+        </section>
+    </main>
+
+</body>
+</html>
