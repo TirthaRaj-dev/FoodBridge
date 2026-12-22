@@ -220,58 +220,53 @@ def dashboard():
 
 
 
+
+# DONOR DASHBOARD
 @app.route("/donor/dashboard")
 @role_required("donor")
 def donor_dashboard():
-
     donor_id = session["user_id"]
-
     stats = {
         "total": 0,
-        "available": 0,
-        "accepted": 0
+        "pending": 0,
+        "accepted": 0,
+        "collected": 0,
+        "completed": 0,
+        "rejected": 0
     }
-
     recent_donations = []
     message = None
 
     try:
         cursor = mysql.connection.cursor()
-
-        # Get donation statistics
         cursor.execute(
             """
             SELECT
                 COUNT(*) AS total,
-                COALESCE(SUM(status = 'available'), 0) AS available,
-                COALESCE(SUM(status = 'accepted'), 0) AS accepted
+                COALESCE(SUM(status = 'pending'), 0) AS pending,
+                COALESCE(SUM(status = 'accepted'), 0) AS accepted,
+                COALESCE(SUM(status = 'collected'), 0) AS collected,
+                COALESCE(SUM(status = 'completed'), 0) AS completed,
+                COALESCE(SUM(status = 'rejected'), 0) AS rejected
             FROM donations
             WHERE donor_id = %s
             """,
             (donor_id,)
         )
-
         stats = cursor.fetchone()
 
-        # Get the five most recent donations
         cursor.execute(
             """
-            SELECT
-                id,
-                food_name,
-                quantity,
-                preparation_time,
-                safe_consumption_deadline,
-                status,
-                created_at
+            SELECT id, food_name, quantity, preparation_time,
+                   safe_consumption_deadline, status, pickup_location,
+                   pickup_latitude, pickup_longitude, created_at
             FROM donations
             WHERE donor_id = %s
             ORDER BY created_at DESC
-            LIMIT 5
+            LIMIT 10
             """,
             (donor_id,)
         )
-
         recent_donations = cursor.fetchall()
         cursor.close()
 
@@ -288,84 +283,69 @@ def donor_dashboard():
     )
 
 
+# CREATE FOOD DONATION
 @app.route("/donor/add-donation", methods=["GET", "POST"])
 @role_required("donor")
 def add_donation():
-
     message = None
 
     if request.method == "POST":
-
         food_name = request.form.get("food_name", "").strip()
         quantity = request.form.get("quantity", "").strip()
         preparation_time = request.form.get("preparation_time", "").strip()
         pickup_location = request.form.get("pickup_location", "").strip()
+        latitude_value = request.form.get("pickup_latitude", "").strip()
+        longitude_value = request.form.get("pickup_longitude", "").strip()
         safe_consumption_deadline = request.form.get(
             "safe_consumption_deadline", ""
         ).strip()
         description = request.form.get("description", "").strip()
 
         if not all([
-            food_name,
-            quantity,
-            preparation_time,
-            pickup_location,
-            safe_consumption_deadline
+            food_name, quantity, preparation_time, pickup_location,
+            latitude_value, longitude_value, safe_consumption_deadline
         ]):
-            message = "Please fill in all required fields."
-
+            message = "Please complete all required fields and select a pickup point on the map."
         elif len(food_name) > 150 or len(quantity) > 100:
             message = "Food name or quantity is too long."
-
         else:
             try:
                 from datetime import datetime
 
                 prepared_at = datetime.fromisoformat(preparation_time)
-                deadline = datetime.fromisoformat(
-                    safe_consumption_deadline
-                )
+                deadline = datetime.fromisoformat(safe_consumption_deadline)
+                pickup_latitude = float(latitude_value)
+                pickup_longitude = float(longitude_value)
 
-                if deadline <= prepared_at:
-                    message = "The consumption deadline must be after preparation time."
-
+                if not (-90 <= pickup_latitude <= 90 and
+                        -180 <= pickup_longitude <= 180):
+                    message = "Please select a valid pickup location on the map."
+                elif deadline <= prepared_at:
+                    message = (
+                        "The consumption deadline must be after preparation time."
+                    )
                 else:
                     cursor = mysql.connection.cursor()
-
                     cursor.execute(
                         """
                         INSERT INTO donations
-                        (
-                            donor_id,
-                            food_name,
-                            quantity,
-                            preparation_time,
-                            pickup_location,
-                            safe_consumption_deadline,
-                            description,
-                            status
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, 'available')
+                            (donor_id, food_name, quantity, preparation_time,
+                             pickup_location, pickup_latitude, pickup_longitude,
+                             safe_consumption_deadline, description, status)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
                         """,
                         (
-                            session["user_id"],
-                            food_name,
-                            quantity,
-                            prepared_at,
-                            pickup_location,
-                            deadline,
-                            description
+                            session["user_id"], food_name, quantity,
+                            prepared_at, pickup_location, pickup_latitude,
+                            pickup_longitude, deadline, description
                         )
                     )
-
                     mysql.connection.commit()
                     cursor.close()
-
                     return redirect(url_for("donor_dashboard"))
 
             except ValueError:
-                message = "Please enter valid date and time values."
-
+                message = "Please enter valid date, time, and map location values."
             except Exception:
                 mysql.connection.rollback()
                 app.logger.exception("Donation submission failed")
@@ -374,12 +354,12 @@ def add_donation():
     return render_template("add_donation.html", message=message)
 
 
-
+# NGO DASHBOARD
 @app.route("/ngo/dashboard")
 @role_required("ngo")
 def ngo_dashboard():
-
-    available_donations = []
+    pending_donations = []
+    my_donations = []
     message = None
 
     try:
@@ -387,71 +367,74 @@ def ngo_dashboard():
 
         cursor.execute(
             """
-            SELECT
-                d.id,
-                d.food_name,
-                d.quantity,
-                d.preparation_time,
-                d.pickup_location,
-                d.safe_consumption_deadline,
-                d.description,
-                d.created_at,
-                u.full_name AS donor_name,
-                u.organization_name AS donor_organization
+            SELECT d.id, d.food_name, d.quantity, d.preparation_time,
+                   d.pickup_location, d.safe_consumption_deadline,
+                   d.description, d.created_at, d.pickup_latitude,
+                   d.pickup_longitude, u.full_name AS donor_name,
+                   u.organization_name AS donor_organization
             FROM donations d
             JOIN users u ON d.donor_id = u.id
-            WHERE d.status = 'available'
+            WHERE d.status = 'pending'
               AND d.safe_consumption_deadline > NOW()
             ORDER BY d.created_at DESC
             """
         )
+        pending_donations = cursor.fetchall()
 
-        available_donations = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT d.id, d.food_name, d.quantity, d.preparation_time,
+                   d.pickup_location, d.safe_consumption_deadline,
+                   d.status, d.pickup_latitude, d.pickup_longitude,
+                   u.full_name AS donor_name,
+                   u.organization_name AS donor_organization
+            FROM donations d
+            JOIN users u ON d.donor_id = u.id
+            WHERE d.ngo_id = %s
+              AND d.status IN ('accepted', 'collected', 'completed')
+            ORDER BY d.updated_at DESC
+            """,
+            (session["user_id"],)
+        )
+        my_donations = cursor.fetchall()
         cursor.close()
 
     except Exception:
         app.logger.exception("NGO dashboard loading failed")
-        message = "Unable to load available donations. Please try again."
+        message = "Unable to load donation information. Please try again."
 
     return render_template(
         "dashboard.html",
         role="NGO",
-        available_donations=available_donations,
+        pending_donations=pending_donations,
+        my_donations=my_donations,
         message=message
     )
 
+
+# NGO ACCEPT OR REJECT
 @app.route(
     "/ngo/donation/<int:donation_id>/<action>",
     methods=["POST"]
 )
 @role_required("ngo")
 def manage_donation(donation_id, action):
-
     if action not in ["accept", "reject"]:
         return "Invalid action.", 400
 
+    new_status = "accepted" if action == "accept" else "rejected"
+
     try:
         cursor = mysql.connection.cursor()
-
-        if action == "accept":
-            new_status = "accepted"
-        else:
-            new_status = "rejected"
-
         cursor.execute(
             """
             UPDATE donations
-            SET status = %s,
-                ngo_id = %s
+            SET status = %s, ngo_id = %s
             WHERE id = %s
-              AND status = 'available'
+              AND status = 'pending'
               AND safe_consumption_deadline > NOW()
             """,
-            (
-                new_status,
-                session["user_id"],
-                donation_id
-            )
+            (new_status, session["user_id"], donation_id)
         )
 
         if cursor.rowcount == 1:
@@ -467,10 +450,121 @@ def manage_donation(donation_id, action):
 
     return redirect(url_for("ngo_dashboard"))
 
+
+# NGO UPDATE: ACCEPTED -> COLLECTED -> COMPLETED
+@app.route(
+    "/ngo/donation/<int:donation_id>/update-status",
+    methods=["POST"]
+)
+@role_required("ngo")
+def update_donation_status(donation_id):
+    new_status = request.form.get("status", "").strip()
+    allowed_transitions = {
+        "collected": "accepted",
+        "completed": "collected"
+    }
+
+    if new_status not in allowed_transitions:
+        return "Invalid status.", 400
+
+    previous_status = allowed_transitions[new_status]
+
+    try:
+        cursor = mysql.connection.cursor()
+        cursor.execute(
+            """
+            UPDATE donations
+            SET status = %s
+            WHERE id = %s
+              AND ngo_id = %s
+              AND status = %s
+            """,
+            (
+                new_status,
+                donation_id,
+                session["user_id"],
+                previous_status
+            )
+        )
+
+        if cursor.rowcount == 1:
+            mysql.connection.commit()
+        else:
+            mysql.connection.rollback()
+
+        cursor.close()
+
+    except Exception:
+        mysql.connection.rollback()
+        app.logger.exception("Donation status update failed")
+
+    return redirect(url_for("ngo_dashboard"))
+
+
+# ADMIN DASHBOARD
 @app.route("/admin/dashboard")
 @role_required("admin")
 def admin_dashboard():
-    return render_template("dashboard.html", role="Admin")
+    stats = {
+        "total_users": 0,
+        "total_donors": 0,
+        "total_ngos": 0,
+        "total_donations": 0,
+        "pending": 0,
+        "accepted": 0,
+        "collected": 0,
+        "completed": 0,
+        "rejected": 0
+    }
+    recent_donations = []
+    message = None
+
+    try:
+        cursor = mysql.connection.cursor()
+        cursor.execute(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM users) AS total_users,
+                (SELECT COUNT(*) FROM users WHERE role = 'donor') AS total_donors,
+                (SELECT COUNT(*) FROM users WHERE role = 'ngo') AS total_ngos,
+                COUNT(*) AS total_donations,
+                COALESCE(SUM(status = 'pending'), 0) AS pending,
+                COALESCE(SUM(status = 'accepted'), 0) AS accepted,
+                COALESCE(SUM(status = 'collected'), 0) AS collected,
+                COALESCE(SUM(status = 'completed'), 0) AS completed,
+                COALESCE(SUM(status = 'rejected'), 0) AS rejected
+            FROM donations
+            """
+        )
+        stats = cursor.fetchone()
+
+        cursor.execute(
+            """
+            SELECT d.id, d.food_name, d.quantity, d.status,
+                   d.pickup_location, d.created_at,
+                   donor.full_name AS donor_name,
+                   ngo.full_name AS ngo_name
+            FROM donations d
+            JOIN users donor ON d.donor_id = donor.id
+            LEFT JOIN users ngo ON d.ngo_id = ngo.id
+            ORDER BY d.created_at DESC
+            LIMIT 10
+            """
+        )
+        recent_donations = cursor.fetchall()
+        cursor.close()
+
+    except Exception:
+        app.logger.exception("Admin dashboard loading failed")
+        message = "Unable to load admin statistics. Please try again."
+
+    return render_template(
+        "dashboard.html",
+        role="Admin",
+        stats=stats,
+        recent_donations=recent_donations,
+        message=message
+    )
 
 
 # USER LOGOUT
@@ -479,23 +573,6 @@ def admin_dashboard():
 def logout():
     session.clear()
     return redirect(url_for("login"))
-
-
-# DATABASE CONNECTION TEST
-@app.route("/db-check")
-def db_check():
-
-    try:
-        cursor = mysql.connection.cursor()
-        cursor.execute("SELECT DATABASE() AS database_name")
-        result = cursor.fetchone()
-        cursor.close()
-
-        return f"Database connected successfully: {result['database_name']}"
-
-    except Exception:
-        app.logger.exception("Database connection test failed")
-        return "Database connection failed. Check the Flask terminal.", 500
 
 
 if __name__ == "__main__":
