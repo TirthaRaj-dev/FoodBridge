@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Food Donation | FoodBridge</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .donation-container {
+            width: 90%;
+            max-width: 750px;
+            margin: 40px auto;
+        }
+
+        .donation-card {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.07);
+        }
+
+        .donation-card h1 {
+            margin-bottom: 10px;
+        }
+
+        .form-group {
+            margin: 20px 0;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font: inherit;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 25px;
+        }
+
+        .error-message {
+            color: #b52b2b;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+
+<body class="auth-body">
+
+<main class="donation-container">
+
+    <section class="donation-card">
+
+        <h1>Add Food Donation</h1>
+        <p>Share surplus food with NGOs and people in need.</p>
+
+        {% if message %}
+            <p class="error-message">{{ message }}</p>
+        {% endif %}
+
+        <form method="POST"
+              action="{{ url_for('add_donation') }}">
+
+            <div class="form-group">
+                <label for="food_name">Food Name *</label>
+                <input type="text"
+                       id="food_name"
+                       name="food_name"
+                       maxlength="150"
+                       placeholder="e.g. Vegetable Biryani"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label for="quantity">Quantity *</label>
+                <input type="text"
+                       id="quantity"
+                       name="quantity"
+                       maxlength="100"
+                       placeholder="e.g. 25 plates"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label for="preparation_time">Preparation Date & Time *</label>
+                <input type="datetime-local"
+                       id="preparation_time"
+                       name="preparation_time"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label for="pickup_location">Pickup Location *</label>
+                <textarea id="pickup_location"
+                          name="pickup_location"
+                          placeholder="Enter complete pickup address"
+                          required></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="safe_consumption_deadline">
+                    Safe Consumption Deadline *
+                </label>
+                <input type="datetime-local"
+                       id="safe_consumption_deadline"
+                       name="safe_consumption_deadline"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Additional Description</label>
+                <textarea id="description"
+                          name="description"
+                          placeholder="Food ingredients, storage conditions, allergens, etc."></textarea>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn">
+                    Submit Donation
+                </button>
+
+                <a href="{{ url_for('donor_dashboard') }}"
+                   class="btn">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+
+    </section>
+
+</main>
+
+</body>
+</html>
