@@ -1,12 +1,14 @@
-
+﻿
 import os
 from functools import wraps
 
 from flask import (
     Flask, render_template, request,
-    redirect, url_for, session
+    redirect, url_for, session, g
 )
 from flask_mysqldb import MySQL
+import psycopg
+from psycopg.rows import dict_row
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -18,15 +20,43 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 
 if not app.config["SECRET_KEY"]:
-    raise RuntimeError("SECRET_KEY is missing from .env")
+    raise RuntimeError("SECRET_KEY is missing from environment variables")
 
-app.config["MYSQL_HOST"] = os.getenv("DB_HOST", "localhost")
-app.config["MYSQL_USER"] = os.getenv("DB_USER", "root")
-app.config["MYSQL_PASSWORD"] = os.getenv("DB_PASSWORD")
-app.config["MYSQL_DB"] = os.getenv("DB_NAME", "foodbridge")
-app.config["MYSQL_CURSORCLASS"] = "DictCursor"
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-mysql = MySQL(app)
+if DATABASE_URL:
+    # PostgreSQL connection for Render
+    def get_db_connection():
+        if "pg_connection" not in g:
+            connection_url = DATABASE_URL.replace(
+                "postgres://", "postgresql://", 1
+            )
+            g.pg_connection = psycopg.connect(
+                connection_url,
+                row_factory=dict_row
+            )
+
+        return g.pg_connection
+
+    @app.teardown_appcontext
+    def close_db_connection(exception=None):
+        connection = g.pop("pg_connection", None)
+
+        if connection is not None:
+            connection.close()
+
+else:
+    # Existing MySQL connection for local development
+    app.config["MYSQL_HOST"] = os.getenv("DB_HOST", "localhost")
+    app.config["MYSQL_USER"] = os.getenv("DB_USER", "root")
+    app.config["MYSQL_PASSWORD"] = os.getenv("DB_PASSWORD")
+    app.config["MYSQL_DB"] = os.getenv("DB_NAME", "foodbridge")
+    app.config["MYSQL_CURSORCLASS"] = "DictCursor"
+
+    mysql = MySQL(app)
+
+    def get_db_connection():
+        return mysql.connection
 
 
 # Protect pages that require login
@@ -99,7 +129,7 @@ def register():
 
         else:
             try:
-                cursor = mysql.connection.cursor()
+                cursor = get_db_connection().cursor()
 
                 cursor.execute(
                     "SELECT id FROM users WHERE email = %s",
@@ -132,13 +162,13 @@ def register():
                         )
                     )
 
-                    mysql.connection.commit()
+                    get_db_connection().commit()
                     message = "Registration successful! Please log in."
 
                 cursor.close()
 
             except Exception:
-                mysql.connection.rollback()
+                get_db_connection().rollback()
                 app.logger.exception("Registration failed")
                 message = "Something went wrong. Please try again."
 
@@ -165,7 +195,7 @@ def login():
 
         else:
             try:
-                cursor = mysql.connection.cursor()
+                cursor = get_db_connection().cursor()
 
                 cursor.execute(
                     """
@@ -238,16 +268,16 @@ def donor_dashboard():
     message = None
 
     try:
-        cursor = mysql.connection.cursor()
+        cursor = get_db_connection().cursor()
         cursor.execute(
             """
             SELECT
                 COUNT(*) AS total,
-                COALESCE(SUM(status = 'pending'), 0) AS pending,
-                COALESCE(SUM(status = 'accepted'), 0) AS accepted,
-                COALESCE(SUM(status = 'collected'), 0) AS collected,
-                COALESCE(SUM(status = 'completed'), 0) AS completed,
-                COALESCE(SUM(status = 'rejected'), 0) AS rejected
+                COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
+COALESCE(SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END), 0) AS accepted,
+COALESCE(SUM(CASE WHEN status = 'collected' THEN 1 ELSE 0 END), 0) AS collected,
+COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed,
+COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected
             FROM donations
             WHERE donor_id = %s
             """,
@@ -325,7 +355,7 @@ def add_donation():
                         "The consumption deadline must be after preparation time."
                     )
                 else:
-                    cursor = mysql.connection.cursor()
+                    cursor = get_db_connection().cursor()
                     cursor.execute(
                         """
                         INSERT INTO donations
@@ -340,14 +370,14 @@ def add_donation():
                             pickup_longitude, deadline, description
                         )
                     )
-                    mysql.connection.commit()
+                    get_db_connection().commit()
                     cursor.close()
                     return redirect(url_for("donor_dashboard"))
 
             except ValueError:
                 message = "Please enter valid date, time, and map location values."
             except Exception:
-                mysql.connection.rollback()
+                get_db_connection().rollback()
                 app.logger.exception("Donation submission failed")
                 message = "Unable to submit donation. Please try again."
 
@@ -363,7 +393,7 @@ def ngo_dashboard():
     message = None
 
     try:
-        cursor = mysql.connection.cursor()
+        cursor = get_db_connection().cursor()
 
         cursor.execute(
             """
@@ -425,7 +455,7 @@ def manage_donation(donation_id, action):
     new_status = "accepted" if action == "accept" else "rejected"
 
     try:
-        cursor = mysql.connection.cursor()
+        cursor = get_db_connection().cursor()
         cursor.execute(
             """
             UPDATE donations
@@ -438,14 +468,14 @@ def manage_donation(donation_id, action):
         )
 
         if cursor.rowcount == 1:
-            mysql.connection.commit()
+            get_db_connection().commit()
         else:
-            mysql.connection.rollback()
+            get_db_connection().rollback()
 
         cursor.close()
 
     except Exception:
-        mysql.connection.rollback()
+        get_db_connection().rollback()
         app.logger.exception("Donation management failed")
 
     return redirect(url_for("ngo_dashboard"))
@@ -470,7 +500,7 @@ def update_donation_status(donation_id):
     previous_status = allowed_transitions[new_status]
 
     try:
-        cursor = mysql.connection.cursor()
+        cursor = get_db_connection().cursor()
         cursor.execute(
             """
             UPDATE donations
@@ -488,14 +518,14 @@ def update_donation_status(donation_id):
         )
 
         if cursor.rowcount == 1:
-            mysql.connection.commit()
+            get_db_connection().commit()
         else:
-            mysql.connection.rollback()
+            get_db_connection().rollback()
 
         cursor.close()
 
     except Exception:
-        mysql.connection.rollback()
+        get_db_connection().rollback()
         app.logger.exception("Donation status update failed")
 
     return redirect(url_for("ngo_dashboard"))
@@ -520,7 +550,7 @@ def admin_dashboard():
     message = None
 
     try:
-        cursor = mysql.connection.cursor()
+        cursor = get_db_connection().cursor()
         cursor.execute(
             """
             SELECT
@@ -528,11 +558,11 @@ def admin_dashboard():
                 (SELECT COUNT(*) FROM users WHERE role = 'donor') AS total_donors,
                 (SELECT COUNT(*) FROM users WHERE role = 'ngo') AS total_ngos,
                 COUNT(*) AS total_donations,
-                COALESCE(SUM(status = 'pending'), 0) AS pending,
-                COALESCE(SUM(status = 'accepted'), 0) AS accepted,
-                COALESCE(SUM(status = 'collected'), 0) AS collected,
-                COALESCE(SUM(status = 'completed'), 0) AS completed,
-                COALESCE(SUM(status = 'rejected'), 0) AS rejected
+                COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
+COALESCE(SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END), 0) AS accepted,
+COALESCE(SUM(CASE WHEN status = 'collected' THEN 1 ELSE 0 END), 0) AS collected,
+COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed,
+COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected
             FROM donations
             """
         )
@@ -577,3 +607,4 @@ def logout():
 
 if __name__ == "__main__":
     app.run(debug=True)
+
